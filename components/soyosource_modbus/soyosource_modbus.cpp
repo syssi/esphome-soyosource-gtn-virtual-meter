@@ -66,7 +66,22 @@ bool SoyosourceModbus::parse_soyosource_modbus_byte_(uint8_t byte) {
 
   char hex_buf[format_hex_pretty_size(MAX_HEX_DUMP_BYTES)];
   ESP_LOGVV(TAG, "RX <- %s", format_hex_pretty_to(hex_buf, raw, at + 1, '.'));
-  ESP_LOGVV(TAG, "CRC: 0x%02X", raw[14]);
+
+  // The checksum is the inverted bitwise OR (not the sum!) of two partial byte sums. The display port
+  // uses the plain ~sum(raw[1..13]), so this looks like a '|' vs '+' typo in the Soyosource firmware.
+  // Verified against 99.94% of the frames in docs/display-version-rs485-status-frames-unique.txt; the
+  // remaining frames are corrupted captures.
+  //
+  // raw[7] (high byte of the battery current) was 0x00 in all captured frames, so the split point
+  // could also be between raw[7] and raw[8]. A frame with a battery current >= 25.6A would tell.
+  const uint8_t s1 = raw[1] + raw[2] + raw[3] + raw[4] + raw[5] + raw[6];
+  const uint8_t s2 = raw[7] + raw[8] + raw[9] + raw[10] + raw[11] + raw[12] + raw[13];
+  const uint8_t computed_crc = ~(s1 | s2);
+  const uint8_t remote_crc = raw[14];
+  if (computed_crc != remote_crc) {
+    ESP_LOGW(TAG, "CRC check failed! 0x%02X != 0x%02X", computed_crc, remote_crc);
+    return false;
+  }
 
   std::vector<uint8_t> data(this->rx_buffer_.begin() + 4, this->rx_buffer_.begin() + 4 + 10);
 
