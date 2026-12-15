@@ -36,6 +36,14 @@ void SoyosourceModbus::loop() {
   }
 }
 
+static uint8_t chksum(const uint8_t data[]) {
+  // Firmware combines two partial byte sums with bitwise OR instead of addition:
+  // 0xFF - ((sum(data[1..6]) | sum(data[7..13])) & 0xFF)
+  uint8_t s1 = data[1] + data[2] + data[3] + data[4] + data[5] + data[6];
+  uint8_t s2 = data[7] + data[8] + data[9] + data[10] + data[11] + data[12] + data[13];
+  return 0xFF - (s1 | s2);
+}
+
 bool SoyosourceModbus::parse_soyosource_modbus_byte_(uint8_t byte) {
   size_t at = this->rx_buffer_.size();
   this->rx_buffer_.push_back(byte);
@@ -66,7 +74,13 @@ bool SoyosourceModbus::parse_soyosource_modbus_byte_(uint8_t byte) {
 
   char hex_buf[format_hex_pretty_size(MAX_HEX_DUMP_BYTES)];
   ESP_LOGVV(TAG, "RX <- %s", format_hex_pretty_to(hex_buf, raw, at + 1, '.'));
-  ESP_LOGVV(TAG, "CRC: 0x%02X", raw[14]);
+
+  uint8_t computed_crc = chksum(raw);
+  uint8_t remote_crc = raw[14];
+  if (computed_crc != remote_crc) {
+    ESP_LOGW(TAG, "CRC check failed! 0x%02X != 0x%02X", computed_crc, remote_crc);
+    return false;
+  }
 
   std::vector<uint8_t> data(this->rx_buffer_.begin() + 4, this->rx_buffer_.begin() + 4 + 10);
 
