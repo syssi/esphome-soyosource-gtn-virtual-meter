@@ -17,7 +17,7 @@ esphome:
   comment: ${device_description}
   project:
     name: "syssi.esphome-soyosource-gtn-virtual-meter"
-    version: 2.6.0
+    version: 2.7.0
 
 esp32:
   board: esp32dev
@@ -33,18 +33,18 @@ wifi:
   password: !secret wifi_password
   min_auth_mode: WPA2
 
-# Home Assistant Native API (fast sub-second push communication)
-api:
-  # Optional: Native API encryption key (uncomment if encryption is enabled in Home Assistant)
-  # encryption:
-  #   key: !secret api_encryption_key
-
 ota:
   platform: esphome
 
 # USB Serial Logging (stays active at 115200 baud via USB-C because UART2 is used for RS485)
 logger:
   level: INFO
+
+# Home Assistant Native API (fast sub-second push communication)
+api:
+  # Optional: Native API encryption key (uncomment if encryption is enabled in Home Assistant)
+  # encryption:
+  #   key: !secret api_encryption_key
 
 uart:
   - id: uart_0
