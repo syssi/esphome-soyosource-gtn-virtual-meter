@@ -222,4 +222,108 @@ TEST(SoyosourceModbusLoopTest, PartialFrameDroppedAfterPauseOnWire) {
   EXPECT_EQ(device.received_data, MODBUS_FRAME_DATA);
 }
 
+// Bus access: the power demands set the pace, status requests follow them
+
+TEST(SoyosourceModbusBusTest, StatusRequestSentImmediatelyWithoutDemands) {
+  TestableSoyosourceModbus dut;
+
+  at(1000);
+  dut.query_status();
+
+  EXPECT_EQ(dut.uart.tx, STATUS_REQUEST);
+}
+
+TEST(SoyosourceModbusBusTest, StatusRequestFollowsNextDemand) {
+  TestableSoyosourceModbus dut;
+
+  at(1000);
+  dut.send(0x24, 40);
+  at(2000);
+  dut.query_status();
+  dut.receive({}, 2500);
+  EXPECT_EQ(dut.uart.tx, DEMAND_40W);
+
+  at(3000);
+  dut.send(0x24, 80);
+
+  EXPECT_EQ(dut.uart.tx, concat({DEMAND_40W, DEMAND_80W, STATUS_REQUEST}));
+}
+
+TEST(SoyosourceModbusBusTest, DemandsNeverDelayedByStatusRequests) {
+  TestableSoyosourceModbus dut;
+
+  // An inverter that never answers the status request
+  at(1000);
+  dut.send(0x24, 40);
+  dut.query_status();
+  at(1010);
+  dut.send(0x24, 40);
+  at(1020);
+  dut.send(0x24, 80);
+
+  EXPECT_EQ(dut.uart.tx, concat({DEMAND_40W, DEMAND_40W, STATUS_REQUEST, DEMAND_80W}));
+}
+
+TEST(SoyosourceModbusBusTest, StatusAnswerReceivedBetweenDemands) {
+  TestableSoyosourceModbus dut;
+  MockSoyosourceModbusDevice device;
+  device.set_address(0x23);
+  dut.register_device(&device);
+
+  at(1000);
+  dut.send(0x24, 40);
+  dut.query_status();
+  at(3000);
+  dut.send(0x24, 40);
+  dut.receive(MODBUS_FRAME, 3040);
+
+  EXPECT_EQ(device.call_count, 1);
+  EXPECT_EQ(dut.uart.tx, concat({DEMAND_40W, DEMAND_40W, STATUS_REQUEST}));
+}
+
+TEST(SoyosourceModbusBusTest, PendingStatusRequestsMerged) {
+  TestableSoyosourceModbus dut;
+
+  at(1000);
+  dut.send(0x24, 40);
+  at(1100);
+  dut.query_status();
+  at(1200);
+  dut.query_status();
+  at(2000);
+  dut.send(0x24, 40);
+
+  EXPECT_EQ(dut.uart.tx, concat({DEMAND_40W, DEMAND_40W, STATUS_REQUEST}));
+}
+
+TEST(SoyosourceModbusBusTest, PendingStatusRequestSentWhenDemandsStop) {
+  TestableSoyosourceModbus dut;
+
+  at(1000);
+  dut.send(0x24, 40);
+  at(2000);
+  dut.query_status();
+
+  dut.receive({}, 11000);
+  EXPECT_EQ(dut.uart.tx, DEMAND_40W);
+
+  dut.receive({}, 11001);
+  EXPECT_EQ(dut.uart.tx, concat({DEMAND_40W, STATUS_REQUEST}));
+
+  // Sent once
+  dut.receive({}, 12000);
+  EXPECT_EQ(dut.uart.tx, concat({DEMAND_40W, STATUS_REQUEST}));
+}
+
+TEST(SoyosourceModbusBusTest, StatusRequestSentImmediatelyAfterDemandsStopped) {
+  TestableSoyosourceModbus dut;
+
+  at(1000);
+  dut.send(0x24, 40);
+  at(11001);
+  dut.query_status();
+
+  EXPECT_EQ(dut.uart.tx, concat({DEMAND_40W, STATUS_REQUEST}));
+}
+
 }  // namespace esphome::soyosource_modbus::testing

@@ -12,6 +12,10 @@ namespace esphome::soyosource_modbus::testing {
 static const std::vector<uint8_t> MODBUS_FRAME = {0x23, 0x01, 0x01, 0x00, 0x00, 0x02, 0x3E, 0x00,
                                                   0x17, 0x00, 0xEF, 0x64, 0x02, 0x9E, 0xB5};
 
+static const std::vector<uint8_t> STATUS_REQUEST = {0x24, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+static const std::vector<uint8_t> DEMAND_40W = {0x24, 0x56, 0x00, 0x21, 0x00, 0x28, 0x80, 0xE0};
+static const std::vector<uint8_t> DEMAND_80W = {0x24, 0x56, 0x00, 0x21, 0x00, 0x50, 0x80, 0xB8};
+
 static const std::vector<uint8_t> MODBUS_FRAME_DATA = {0x00, 0x02, 0x3E, 0x00, 0x17, 0x00, 0xEF, 0x64, 0x02, 0x9E};
 
 class MockSoyosourceModbusDevice : public SoyosourceModbusDevice {
@@ -25,12 +29,13 @@ class MockSoyosourceModbusDevice : public SoyosourceModbusDevice {
   }
 };
 
-// Feeds loop() from a byte queue
+// Feeds loop() from a byte queue and records the transmitted bytes
 class FakeUARTComponent : public uart::UARTComponent {
  public:
   std::vector<uint8_t> rx;
+  std::vector<uint8_t> tx;
 
-  void write_array(const uint8_t *data, size_t len) override {}
+  void write_array(const uint8_t *data, size_t len) override { this->tx.insert(this->tx.end(), data, data + len); }
   bool read_array(uint8_t *data, size_t len) override {
     if (this->rx.size() < len)
       return false;
@@ -52,6 +57,9 @@ class FakeUARTComponent : public uart::UARTComponent {
 #endif
 };
 
+// Set the time seen by loop(), send() and query_status()
+inline void at(uint32_t now) { LoopBlockingGuard{nullptr, nullptr, now}; }
+
 class TestableSoyosourceModbus : public SoyosourceModbus {
  public:
   FakeUARTComponent uart;
@@ -61,7 +69,7 @@ class TestableSoyosourceModbus : public SoyosourceModbus {
   // Queue bytes in the UART and run loop() at the given time
   void receive(const std::vector<uint8_t> &bytes, uint32_t now) {
     this->uart.rx.insert(this->uart.rx.end(), bytes.begin(), bytes.end());
-    LoopBlockingGuard{nullptr, nullptr, now};
+    at(now);
     this->loop();
   }
 
