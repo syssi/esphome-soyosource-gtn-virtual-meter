@@ -79,7 +79,7 @@ soyosource_virtual_meter:
     power_demand_calculation: RESTART_ON_CROSSING_ZERO
 
     min_power_demand: 0
-    max_power_demand: 850          # 850-900W recommended max continuous power for GTN-1200
+    max_power_demand: 900
     zero_output_on_min_power_demand: true
     power_demand_divider: 1        # 1 inverter on this RS485 bus
 
@@ -106,9 +106,9 @@ number:
       step: 10
     max_power_demand:
       name: "Max Power Demand"
-      initial_value: 850
+      initial_value: 900
       min_value: 100
-      max_value: 950
+      max_value: 900
       step: 25
       restore_value: true
     power_demand_divider:
