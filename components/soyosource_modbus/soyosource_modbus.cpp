@@ -15,7 +15,8 @@ ESPHOME_LOG_TAG(TAG, "soyosource_modbus");
 static constexpr size_t MAX_HEX_DUMP_BYTES = 100;
 static constexpr uint8_t HEADER[] = {0x23, 0x01, 0x01, 0x00};
 static constexpr uint8_t STATUS_REQUEST[] = {0x24, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
-// Without a power demand for this long, status requests no longer wait for the next one
+// The inverter shuts down without a power demand for about 3s (#16), so a longer pause means the power demands
+// stopped. Status requests no longer wait for the next one then.
 static constexpr uint32_t DEMAND_STREAM_TIMEOUT_MS = 10000;
 
 void SoyosourceModbus::setup() {
