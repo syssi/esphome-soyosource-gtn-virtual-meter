@@ -33,9 +33,17 @@ class SoyosourceModbus : public uart::UARTDevice, public Component {
   std::string name_;
 
   bool parse_soyosource_modbus_byte_(uint8_t byte);
+  bool demand_stream_active_(uint32_t now) const;
+  void write_frame_(const uint8_t *frame, size_t len);
 
   std::vector<uint8_t> rx_buffer_;
   uint32_t last_soyosource_modbus_byte_{0};
+
+  // The bus is half-duplex and the power demands set the pace. A status request goes out right after a power demand,
+  // so the inverter answers in the pause before the next one.
+  bool demand_sent_{false};
+  uint32_t last_demand_at_{0};
+  bool status_request_pending_{false};
   std::vector<SoyosourceModbusDevice *> devices_;
 };
 

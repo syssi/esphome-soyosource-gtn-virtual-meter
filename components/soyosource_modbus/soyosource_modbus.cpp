@@ -14,6 +14,9 @@ ESPHOME_LOG_TAG(TAG, "soyosource_modbus");
 
 static constexpr size_t MAX_HEX_DUMP_BYTES = 100;
 static constexpr uint8_t HEADER[] = {0x23, 0x01, 0x01, 0x00};
+static constexpr uint8_t STATUS_REQUEST[] = {0x24, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+// Without a power demand for this long, status requests no longer wait for the next one
+static constexpr uint32_t DEMAND_STREAM_TIMEOUT_MS = 10000;
 
 void SoyosourceModbus::setup() {
   if (this->flow_control_pin_ != nullptr) {
@@ -22,6 +25,11 @@ void SoyosourceModbus::setup() {
 }
 void SoyosourceModbus::loop() {
   const uint32_t now = App.get_loop_component_start_time();
+
+  if (this->status_request_pending_ && !this->demand_stream_active_(now)) {
+    this->status_request_pending_ = false;
+    this->write_frame_(STATUS_REQUEST, sizeof(STATUS_REQUEST));
+  }
 
   // A pause of more than 50ms on the wire ends a partial frame. Only an empty RX buffer proves the pause:
   // when loop() runs late, the rest of the frame is already waiting and must not be dropped.
@@ -143,23 +151,37 @@ void SoyosourceModbus::send(uint8_t address, uint16_t measurement) {
   frame[6] = 0x80;
   frame[7] = 264 - frame[4] - frame[5];
 
-  if (this->flow_control_pin_ != nullptr)
-    this->flow_control_pin_->digital_write(true);
+  // The inverter never answers a power demand, so it goes out right away
+  this->write_frame_(frame, sizeof(frame));
+  this->demand_sent_ = true;
+  this->last_demand_at_ = App.get_loop_component_start_time();
 
-  this->write_array(frame, 8);
-  this->flush();
-
-  if (this->flow_control_pin_ != nullptr)
-    this->flow_control_pin_->digital_write(false);
+  if (this->status_request_pending_) {
+    this->status_request_pending_ = false;
+    this->write_frame_(STATUS_REQUEST, sizeof(STATUS_REQUEST));
+  }
 }
 
 void SoyosourceModbus::query_status() {
-  uint8_t frame[8] = {0x24, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+  // A power demand sent while the inverter answers would corrupt the answer. Wait for the next power demand instead,
+  // which also keeps an inverter that never answers from delaying the power demands.
+  if (this->demand_stream_active_(App.get_loop_component_start_time())) {
+    this->status_request_pending_ = true;
+    return;
+  }
 
+  this->write_frame_(STATUS_REQUEST, sizeof(STATUS_REQUEST));
+}
+
+bool SoyosourceModbus::demand_stream_active_(uint32_t now) const {
+  return this->demand_sent_ && now - this->last_demand_at_ <= DEMAND_STREAM_TIMEOUT_MS;
+}
+
+void SoyosourceModbus::write_frame_(const uint8_t *frame, size_t len) {
   if (this->flow_control_pin_ != nullptr)
     this->flow_control_pin_->digital_write(true);
 
-  this->write_array(frame, 8);
+  this->write_array(frame, len);
   this->flush();
 
   if (this->flow_control_pin_ != nullptr)
