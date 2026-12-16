@@ -12,6 +12,7 @@ namespace esphome::soyosource_modbus {
 ESPHOME_LOG_TAG(TAG, "soyosource_modbus");
 
 static constexpr size_t MAX_HEX_DUMP_BYTES = 100;
+static constexpr uint8_t HEADER[] = {0x23, 0x01, 0x01, 0x00};
 
 void SoyosourceModbus::setup() {
   if (this->flow_control_pin_ != nullptr) {
@@ -52,21 +53,26 @@ bool SoyosourceModbus::parse_soyosource_modbus_byte_(uint8_t byte) {
   // Soyosource info frame: 0x23 0x01 0x01 0x00 0x00 0x02 0x3E 0x00 0x17 0x00 0xEF 0x64 0x02 0x9E 0xB5
   //                          0    1    2    3    4    5    6    7    8    9   10    11  12   13   14
 
-  // Byte 0: soyosource_modbus address (match all)
-  if (at == 0)
-    return true;
-  uint8_t address = raw[0];
+  // Byte 0..3: Header. Validate each byte on arrival, so after a corrupted or truncated frame the
+  // parser resyncs on the very next frame start instead of dropping the stream in 4-byte chunks.
+  if (at < sizeof(HEADER)) {
+    if (byte == HEADER[at])
+      return true;
 
-  if (at == 3) {
-    if (raw[0] != 0x23 || raw[1] != 0x01 || raw[2] != 0x01 || raw[3] != 0x00) {
-      ESP_LOGW(TAG, "Invalid header: 0x%02X 0x%02X 0x%02X 0x%02X", raw[0], raw[1], raw[2], raw[3]);
+    char hex_buf[format_hex_pretty_size(sizeof(HEADER))];
+    ESP_LOGW(TAG, "Invalid header: %s", format_hex_pretty_to(hex_buf, raw, at + 1, '.'));
 
-      // return false to reset buffer
-      return false;
+    // The rejected byte can be the start of the next frame
+    if (at > 0 && byte == HEADER[0]) {
+      this->rx_buffer_.clear();
+      this->rx_buffer_.push_back(byte);
+      return true;
     }
 
-    return true;
+    // return false to reset buffer
+    return false;
   }
+  uint8_t address = raw[0];
 
   // Byte 4..15: Data + CRC
   if (at < 4 + 10)

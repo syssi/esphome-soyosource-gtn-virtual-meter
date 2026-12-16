@@ -121,4 +121,97 @@ TEST(SoyosourceModbusParseTest, CapturedStatusFramesAccepted) {
   EXPECT_EQ(device.call_count, 3);
 }
 
+// Resynchronization on the frame header
+
+static std::vector<uint8_t> concat(std::initializer_list<std::vector<uint8_t>> parts) {
+  std::vector<uint8_t> result;
+  for (const auto &part : parts)
+    result.insert(result.end(), part.begin(), part.end());
+  return result;
+}
+
+TEST(SoyosourceModbusResyncTest, FrameAfterGarbageOfAnyLengthDispatched) {
+  // The header used to be checked in 4-byte chunks, so a frame was found only if the
+  // garbage in front of it had a length divisible by 4
+  for (size_t garbage_len = 1; garbage_len <= 8; garbage_len++) {
+    TestableSoyosourceModbus modbus;
+    MockSoyosourceModbusDevice device;
+    device.set_address(0x23);
+    modbus.register_device(&device);
+
+    modbus.feed(concat({std::vector<uint8_t>(garbage_len, 0xFF), MODBUS_FRAME}));
+
+    EXPECT_EQ(device.call_count, 1) << "Garbage length " << garbage_len;
+    EXPECT_EQ(device.received_data, MODBUS_FRAME_DATA) << "Garbage length " << garbage_len;
+  }
+}
+
+TEST(SoyosourceModbusResyncTest, FrameAfterTruncatedFrameDispatched) {
+  // Every possible tail of a frame whose start was lost, followed by a complete frame
+  for (size_t offset = 1; offset < MODBUS_FRAME.size(); offset++) {
+    TestableSoyosourceModbus modbus;
+    MockSoyosourceModbusDevice device;
+    device.set_address(0x23);
+    modbus.register_device(&device);
+
+    std::vector<uint8_t> tail(MODBUS_FRAME.begin() + offset, MODBUS_FRAME.end());
+    modbus.feed(concat({tail, MODBUS_FRAME}));
+
+    EXPECT_EQ(device.call_count, 1) << "Tail starting at offset " << offset;
+    EXPECT_EQ(device.received_data, MODBUS_FRAME_DATA) << "Tail starting at offset " << offset;
+  }
+}
+
+TEST(SoyosourceModbusResyncTest, AlternatingTruncatedAndCompleteFramesDispatched) {
+  TestableSoyosourceModbus modbus;
+  MockSoyosourceModbusDevice device;
+  device.set_address(0x23);
+  modbus.register_device(&device);
+
+  // Byte stream from a field log: frame tails (AC voltage, frequency, temperature, CRC) mixed with line
+  // noise. The first byte is cut off: the captured 20 bytes happen to be a multiple of 4.
+  std::vector<uint8_t> noise = {0xFF, 0x00, 0x00, 0x00, 0xEB, 0x64, 0x01, 0xDB, 0xFD, 0xBF,
+                                0xFF, 0xFF, 0xFF, 0x4F, 0x00, 0xEC, 0x64, 0x01, 0xD0};
+  modbus.feed(concat({noise, MODBUS_FRAME, noise, MODBUS_FRAME}));
+
+  EXPECT_EQ(device.call_count, 2);
+}
+
+TEST(SoyosourceModbusResyncTest, RepeatedStartByteDispatched) {
+  TestableSoyosourceModbus modbus;
+  MockSoyosourceModbusDevice device;
+  device.set_address(0x23);
+  modbus.register_device(&device);
+
+  // The second 0x23 breaks the header started by the first one and starts the real frame
+  modbus.feed(concat({{0x23}, MODBUS_FRAME}));
+
+  EXPECT_EQ(device.call_count, 1);
+  EXPECT_EQ(device.received_data, MODBUS_FRAME_DATA);
+}
+
+TEST(SoyosourceModbusResyncTest, InterruptedHeaderDispatched) {
+  TestableSoyosourceModbus modbus;
+  MockSoyosourceModbusDevice device;
+  device.set_address(0x23);
+  modbus.register_device(&device);
+
+  modbus.feed(concat({{0x23, 0x01}, MODBUS_FRAME}));
+  modbus.feed(concat({{0x23, 0x01, 0x01}, MODBUS_FRAME}));
+
+  EXPECT_EQ(device.call_count, 2);
+  EXPECT_EQ(device.received_data, MODBUS_FRAME_DATA);
+}
+
+TEST(SoyosourceModbusResyncTest, HeaderMismatchKeepsNoStaleBytes) {
+  TestableSoyosourceModbus modbus;
+  MockSoyosourceModbusDevice device;
+  device.set_address(0x23);
+  modbus.register_device(&device);
+
+  modbus.feed({0x23, 0x01, 0x01, 0xFF});
+
+  EXPECT_TRUE(modbus.rx_buffer_.empty());
+}
+
 }  // namespace esphome::soyosource_modbus::testing
