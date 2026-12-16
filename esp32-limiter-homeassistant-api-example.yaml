@@ -35,7 +35,6 @@ wifi:
 ota:
   platform: esphome
 
-# USB Serial Logging (stays active at 115200 baud via USB-C because UART2 is used for RS485)
 logger:
   level: INFO
 
