@@ -533,4 +533,40 @@ TEST(Ms51V2SettingsTest, NullSensorsDoNotCrash) {
   d.on_ms51_v2_settings(MS51_V2_SETTINGS);
 }
 
+// Receive timeout in loop()
+
+TEST(SoyosourceDisplayLoopTest, PartialFrameKeptWhenLoopRunsLate) {
+  TestableSoyosourceDisplay dut;
+
+  // loop() runs 200ms late, the rest of the frame is already waiting in the UART
+  dut.receive({SOYO_STATUS_WIFI_VERSION.begin(), SOYO_STATUS_WIFI_VERSION.begin() + 6}, 1000);
+  dut.receive({SOYO_STATUS_WIFI_VERSION.begin() + 6, SOYO_STATUS_WIFI_VERSION.end()}, 1200);
+
+  // A status frame of the WiFi version is answered with a settings request
+  EXPECT_EQ(dut.send_command_calls, 1);
+}
+
+TEST(SoyosourceDisplayLoopTest, PartialFrameKeptWithinTimeout) {
+  TestableSoyosourceDisplay dut;
+
+  dut.receive({SOYO_STATUS_WIFI_VERSION.begin(), SOYO_STATUS_WIFI_VERSION.begin() + 6}, 1000);
+  dut.receive({}, 1040);
+  dut.receive({SOYO_STATUS_WIFI_VERSION.begin() + 6, SOYO_STATUS_WIFI_VERSION.end()}, 1045);
+
+  // A status frame of the WiFi version is answered with a settings request
+  EXPECT_EQ(dut.send_command_calls, 1);
+}
+
+TEST(SoyosourceDisplayLoopTest, PartialFrameDroppedAfterPauseOnWire) {
+  TestableSoyosourceDisplay dut;
+
+  // loop() sees the UART empty for more than 50ms, so the truncated frame is dropped
+  dut.receive({SOYO_STATUS_WIFI_VERSION.begin(), SOYO_STATUS_WIFI_VERSION.begin() + 6}, 1000);
+  dut.receive({}, 1060);
+  dut.receive(SOYO_STATUS_WIFI_VERSION, 1100);
+
+  // A status frame of the WiFi version is answered with a settings request
+  EXPECT_EQ(dut.send_command_calls, 1);
+}
+
 }  // namespace esphome::soyosource_display::testing

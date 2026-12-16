@@ -1,4 +1,5 @@
 #include "soyosource_modbus.h"
+#include "esphome/core/application.h"
 #include "esphome/core/log.h"
 #include "esphome/core/helpers.h"
 
@@ -20,20 +21,22 @@ void SoyosourceModbus::setup() {
   }
 }
 void SoyosourceModbus::loop() {
-  const uint32_t now = millis();
-  if (now - this->last_soyosource_modbus_byte_ > 50) {
-    this->rx_buffer_.clear();
-    this->last_soyosource_modbus_byte_ = now;
+  const uint32_t now = App.get_loop_component_start_time();
+
+  // A pause of more than 50ms on the wire ends a partial frame. Only an empty RX buffer proves the pause:
+  // when loop() runs late, the rest of the frame is already waiting and must not be dropped.
+  if (!this->available()) {
+    if (now - this->last_soyosource_modbus_byte_ > 50)
+      this->rx_buffer_.clear();
+    return;
   }
 
+  this->last_soyosource_modbus_byte_ = now;
   while (this->available()) {
     uint8_t byte;
     this->read_byte(&byte);
-    if (this->parse_soyosource_modbus_byte_(byte)) {
-      this->last_soyosource_modbus_byte_ = now;
-    } else {
+    if (!this->parse_soyosource_modbus_byte_(byte))
       this->rx_buffer_.clear();
-    }
   }
 }
 
