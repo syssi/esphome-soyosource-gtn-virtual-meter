@@ -1,4 +1,5 @@
 #include "soyosource_inverter_emulator.h"
+#include "esphome/core/application.h"
 #include "esphome/core/log.h"
 #include "esphome/core/helpers.h"
 
@@ -21,21 +22,22 @@ static const uint8_t REBOOT_COMMAND = 0x11;
 static const uint8_t WRITE_SETTINGS_COMMAND = 0x0B;
 
 void SoyosourceInverterEmulator::loop() {
-  const uint32_t now = millis();
+  const uint32_t now = App.get_loop_component_start_time();
 
-  if (now - this->last_byte_ > 50) {
-    this->rx_buffer_.clear();
-    this->last_byte_ = now;
+  // A pause of more than 50ms on the wire ends a partial frame. Only an empty RX buffer proves the pause:
+  // when loop() runs late, the rest of the frame is already waiting and must not be dropped.
+  if (!this->available()) {
+    if (now - this->last_byte_ > 50)
+      this->rx_buffer_.clear();
+    return;
   }
 
+  this->last_byte_ = now;
   while (this->available()) {
     uint8_t byte;
     this->read_byte(&byte);
-    if (this->parse_soyosource_inverter_emulator_byte_(byte)) {
-      this->last_byte_ = now;
-    } else {
+    if (!this->parse_soyosource_inverter_emulator_byte_(byte))
       this->rx_buffer_.clear();
-    }
   }
 }
 

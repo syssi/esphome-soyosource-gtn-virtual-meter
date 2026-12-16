@@ -177,4 +177,49 @@ TEST(SoyosourceModbusResyncTest, AlternatingTruncatedAndCompleteFramesDispatched
   EXPECT_EQ(device.call_count, 2);
 }
 
+// Receive timeout in loop()
+
+TEST(SoyosourceModbusLoopTest, PartialFrameKeptWhenLoopRunsLate) {
+  TestableSoyosourceModbus dut;
+  MockSoyosourceModbusDevice device;
+  device.set_address(0x23);
+  dut.register_device(&device);
+
+  // loop() runs 200ms late, the rest of the frame is already waiting in the UART
+  dut.receive({MODBUS_FRAME.begin(), MODBUS_FRAME.begin() + 6}, 1000);
+  dut.receive({MODBUS_FRAME.begin() + 6, MODBUS_FRAME.end()}, 1200);
+
+  EXPECT_EQ(device.call_count, 1);
+  EXPECT_EQ(device.received_data, MODBUS_FRAME_DATA);
+}
+
+TEST(SoyosourceModbusLoopTest, PartialFrameKeptWithinTimeout) {
+  TestableSoyosourceModbus dut;
+  MockSoyosourceModbusDevice device;
+  device.set_address(0x23);
+  dut.register_device(&device);
+
+  dut.receive({MODBUS_FRAME.begin(), MODBUS_FRAME.begin() + 6}, 1000);
+  dut.receive({}, 1040);
+  dut.receive({MODBUS_FRAME.begin() + 6, MODBUS_FRAME.end()}, 1045);
+
+  EXPECT_EQ(device.call_count, 1);
+  EXPECT_EQ(device.received_data, MODBUS_FRAME_DATA);
+}
+
+TEST(SoyosourceModbusLoopTest, PartialFrameDroppedAfterPauseOnWire) {
+  TestableSoyosourceModbus dut;
+  MockSoyosourceModbusDevice device;
+  device.set_address(0x23);
+  dut.register_device(&device);
+
+  // loop() sees the UART empty for more than 50ms, so the truncated frame is dropped
+  dut.receive({MODBUS_FRAME.begin(), MODBUS_FRAME.begin() + 6}, 1000);
+  dut.receive({}, 1060);
+  dut.receive(MODBUS_FRAME, 1100);
+
+  EXPECT_EQ(device.call_count, 1);
+  EXPECT_EQ(device.received_data, MODBUS_FRAME_DATA);
+}
+
 }  // namespace esphome::soyosource_modbus::testing

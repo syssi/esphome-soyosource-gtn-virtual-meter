@@ -122,4 +122,46 @@ TEST(ParserStateTest, BufferResetAfterBadHeader) {
   EXPECT_EQ(emu.last_function, 0x01);
 }
 
+// Receive timeout in loop()
+
+TEST(InverterEmulatorLoopTest, PartialFrameKeptWhenLoopRunsLate) {
+  TestableSoyosourceInverterEmulator dut;
+  dut.set_protocol_version(SOYOSOURCE_WIFI_VERSION);
+  const auto frame = wifi_frame(0x01);
+
+  // loop() runs 200ms late, the rest of the frame is already waiting in the UART
+  dut.receive({frame.begin(), frame.begin() + 6}, 1000);
+  dut.receive({frame.begin() + 6, frame.end()}, 1200);
+
+  EXPECT_EQ(dut.last_function, 0x01);
+  EXPECT_EQ(dut.last_data, frame);
+}
+
+TEST(InverterEmulatorLoopTest, PartialFrameKeptWithinTimeout) {
+  TestableSoyosourceInverterEmulator dut;
+  dut.set_protocol_version(SOYOSOURCE_WIFI_VERSION);
+  const auto frame = wifi_frame(0x01);
+
+  dut.receive({frame.begin(), frame.begin() + 6}, 1000);
+  dut.receive({}, 1040);
+  dut.receive({frame.begin() + 6, frame.end()}, 1045);
+
+  EXPECT_EQ(dut.last_function, 0x01);
+  EXPECT_EQ(dut.last_data, frame);
+}
+
+TEST(InverterEmulatorLoopTest, PartialFrameDroppedAfterPauseOnWire) {
+  TestableSoyosourceInverterEmulator dut;
+  dut.set_protocol_version(SOYOSOURCE_WIFI_VERSION);
+  const auto frame = wifi_frame(0x01);
+
+  // loop() sees the UART empty for more than 50ms, so the truncated frame is dropped
+  dut.receive({frame.begin(), frame.begin() + 6}, 1000);
+  dut.receive({}, 1060);
+  dut.receive(frame, 1100);
+
+  EXPECT_EQ(dut.last_function, 0x01);
+  EXPECT_EQ(dut.last_data, frame);
+}
+
 }  // namespace esphome::soyosource_inverter_emulator::testing
