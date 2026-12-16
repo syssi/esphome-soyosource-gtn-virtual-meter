@@ -92,7 +92,9 @@ soyosource_virtual_meter:
     # Positive buffer (20W) targets 20W continuous grid import to prevent accidental export
     buffer: 20
 
-    # Inverter requires packets every 1-3 seconds. 1s provides faster reaction to load changes.
+    # The update interval is important. If the demand is sent too frequently or rarely
+    # the inverter stops. Newer inverter models (2025+) require a faster interval than
+    # the former default of 3s. 1s also provides a faster reaction to load changes.
     update_interval: 1s
 
 number:
