@@ -68,14 +68,14 @@ soyosource_virtual_meter:
     # Power demand calculation modes:
     #
     # NEGATIVE_MEASUREMENTS_REQUIRED:
-    #   Gradually steps down demand on load drop: demand = (consumption - buffer) + last_demand.
-    #   For large sudden load drops (e.g., ovens, dryers), this can cause multiple seconds
-    #   of trailing grid export before reaching 0W.
+    #   demand = (consumption - buffer) + last_demand
+    #   On a sudden load drop the demand is reduced by the measured export. Depending on the
+    #   latency of the power meter this can cause a few seconds of grid export.
     #
-    # RESTART_ON_CROSSING_ZERO (Recommended for strict zero-export):
-    #   Immediately clamps demand to 0W on the very first cycle export is detected (consumption <= 0),
-    #   then restarts demand once the home returns to net grid consumption. This cuts export spike
-    #   duration in half during sudden load drops.
+    # RESTART_ON_CROSSING_ZERO:
+    #   Same as above, but the demand drops to 0W as soon as export is measured (consumption <= 0)
+    #   and ramps up again from 0W afterwards. Minimizes grid export at the cost of short grid
+    #   import after each crossing. Requires a positive buffer.
     power_demand_calculation: RESTART_ON_CROSSING_ZERO
 
     min_power_demand: 0
