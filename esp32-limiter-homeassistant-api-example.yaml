@@ -126,7 +126,7 @@ sensor:
   - platform: homeassistant
     id: powermeter0
     internal: true
-    name: "instantaneous power consumption"
+    name: "Instantaneous Power Consumption"
     entity_id: ${power_sensor_entity_id}
     filters:
       # Throttle slightly to keep communication smooth without overloading
