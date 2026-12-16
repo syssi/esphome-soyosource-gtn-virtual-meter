@@ -95,7 +95,7 @@ number:
     buffer:
       name: "Buffer"
       initial_value: 20
-      min_value: -100
+      min_value: 5
       max_value: 100
       step: 5
       restore_value: true
