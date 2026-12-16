@@ -50,13 +50,23 @@ uart:
 soyosource_modbus:
   - id: modbus0
     uart_id: uart_0
-    name: inverter_0
+    # flow_control_pin: GPIO12
+
+    # Optional settings
+    #
+    # The name is used as prefix for some log messages and should
+    # help to distinguish between different instances/devices
+    name: inverter0
 
 soyosource_virtual_meter:
   - id: virtualmeter0
     soyosource_modbus_id: modbus0
+
+    # The state of this sensor (instantaneous power in watt) is used as source
     power_id: powermeter0
 
+    # Optional settings
+    #
     # Safety: If no power reading is received from Home Assistant within 20s,
     # immediately drop inverter output to 0W to avoid unmonitored grid export.
     power_sensor_inactivity_timeout: 20s
@@ -77,7 +87,8 @@ soyosource_virtual_meter:
     min_power_demand: 0
     max_power_demand: 900
     zero_output_on_min_power_demand: true
-    power_demand_divider: 1        # 1 inverter on this RS485 bus
+    # Split/distribute the power demand if you have multiple inverters attached to the same RS485 bus
+    power_demand_divider: 1
 
     # Positive buffer (20W) targets 20W continuous grid import to prevent accidental export
     buffer: 20
