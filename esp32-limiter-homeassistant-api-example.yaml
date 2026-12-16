@@ -8,7 +8,6 @@ substitutions:
   rx_pin: GPIO16
   # Power consumption imported from Home Assistant (e.g. Shelly 3EM, Shelly Pro 3EM, or any grid power sensor)
   # Positive value (+W) = Importing from grid, Negative value (-W) = Exporting to grid
-  power_sensor_name: "Grid Total Active Power"
   power_sensor_entity_id: sensor.shellypro3em_total_active_power
 
 esphome:
@@ -126,7 +125,8 @@ sensor:
   # Import grid power reading from Home Assistant
   - platform: homeassistant
     id: powermeter0
-    name: ${power_sensor_name}
+    internal: true
+    name: "instantaneous power consumption"
     entity_id: ${power_sensor_entity_id}
     filters:
       # Throttle slightly to keep communication smooth without overloading
