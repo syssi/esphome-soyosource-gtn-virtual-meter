@@ -57,14 +57,14 @@ class FakeUARTComponent : public uart::UARTComponent {
 #endif
 };
 
+// Set the time seen by loop(), send() and query_status()
+inline void at(uint32_t now) { LoopBlockingGuard{nullptr, nullptr, now}; }
+
 class TestableSoyosourceModbus : public SoyosourceModbus {
  public:
   FakeUARTComponent uart;
 
   TestableSoyosourceModbus() { this->set_uart_parent(&this->uart); }
-
-  // Set the time seen by loop(), send() and query_status()
-  static void at(uint32_t now) { LoopBlockingGuard{nullptr, nullptr, now}; }
 
   // Queue bytes in the UART and run loop() at the given time
   void receive(const std::vector<uint8_t> &bytes, uint32_t now) {

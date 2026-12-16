@@ -227,7 +227,7 @@ TEST(SoyosourceModbusLoopTest, PartialFrameDroppedAfterPauseOnWire) {
 TEST(SoyosourceModbusBusTest, StatusRequestSentImmediatelyWithoutDemands) {
   TestableSoyosourceModbus dut;
 
-  dut.at(1000);
+  at(1000);
   dut.query_status();
 
   EXPECT_EQ(dut.uart.tx, STATUS_REQUEST);
@@ -236,14 +236,14 @@ TEST(SoyosourceModbusBusTest, StatusRequestSentImmediatelyWithoutDemands) {
 TEST(SoyosourceModbusBusTest, StatusRequestFollowsNextDemand) {
   TestableSoyosourceModbus dut;
 
-  dut.at(1000);
+  at(1000);
   dut.send(0x24, 40);
-  dut.at(2000);
+  at(2000);
   dut.query_status();
   dut.receive({}, 2500);
   EXPECT_EQ(dut.uart.tx, DEMAND_40W);
 
-  dut.at(3000);
+  at(3000);
   dut.send(0x24, 80);
 
   EXPECT_EQ(dut.uart.tx, concat({DEMAND_40W, DEMAND_80W, STATUS_REQUEST}));
@@ -253,12 +253,12 @@ TEST(SoyosourceModbusBusTest, DemandsNeverDelayedByStatusRequests) {
   TestableSoyosourceModbus dut;
 
   // An inverter that never answers the status request
-  dut.at(1000);
+  at(1000);
   dut.send(0x24, 40);
   dut.query_status();
-  dut.at(1010);
+  at(1010);
   dut.send(0x24, 40);
-  dut.at(1020);
+  at(1020);
   dut.send(0x24, 80);
 
   EXPECT_EQ(dut.uart.tx, concat({DEMAND_40W, DEMAND_40W, STATUS_REQUEST, DEMAND_80W}));
@@ -270,10 +270,10 @@ TEST(SoyosourceModbusBusTest, StatusAnswerReceivedBetweenDemands) {
   device.set_address(0x23);
   dut.register_device(&device);
 
-  dut.at(1000);
+  at(1000);
   dut.send(0x24, 40);
   dut.query_status();
-  dut.at(3000);
+  at(3000);
   dut.send(0x24, 40);
   dut.receive(MODBUS_FRAME, 3040);
 
@@ -284,13 +284,13 @@ TEST(SoyosourceModbusBusTest, StatusAnswerReceivedBetweenDemands) {
 TEST(SoyosourceModbusBusTest, PendingStatusRequestsMerged) {
   TestableSoyosourceModbus dut;
 
-  dut.at(1000);
+  at(1000);
   dut.send(0x24, 40);
-  dut.at(1100);
+  at(1100);
   dut.query_status();
-  dut.at(1200);
+  at(1200);
   dut.query_status();
-  dut.at(2000);
+  at(2000);
   dut.send(0x24, 40);
 
   EXPECT_EQ(dut.uart.tx, concat({DEMAND_40W, DEMAND_40W, STATUS_REQUEST}));
@@ -299,9 +299,9 @@ TEST(SoyosourceModbusBusTest, PendingStatusRequestsMerged) {
 TEST(SoyosourceModbusBusTest, PendingStatusRequestSentWhenDemandsStop) {
   TestableSoyosourceModbus dut;
 
-  dut.at(1000);
+  at(1000);
   dut.send(0x24, 40);
-  dut.at(2000);
+  at(2000);
   dut.query_status();
 
   dut.receive({}, 11000);
@@ -318,9 +318,9 @@ TEST(SoyosourceModbusBusTest, PendingStatusRequestSentWhenDemandsStop) {
 TEST(SoyosourceModbusBusTest, StatusRequestSentImmediatelyAfterDemandsStopped) {
   TestableSoyosourceModbus dut;
 
-  dut.at(1000);
+  at(1000);
   dut.send(0x24, 40);
-  dut.at(11001);
+  at(11001);
   dut.query_status();
 
   EXPECT_EQ(dut.uart.tx, concat({DEMAND_40W, STATUS_REQUEST}));
