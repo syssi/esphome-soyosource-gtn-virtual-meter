@@ -1,0 +1,157 @@
+substitutions:
+  name: soyosource-gtn-virtual-meter
+  friendly_name: "Soyosource GTN Virtual Meter"
+  device_description: "Control the power output of a Soyosource GTN on demand via RS485 using Home Assistant Native API"
+  external_components_source: github://syssi/esphome-soyosource-gtn-virtual-meter@main
+  # RS485 Hardware UART Pins (Using UART2 to keep USB GPIO1/3 free for serial logging and flashing)
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  # Power consumption imported from Home Assistant (e.g. Shelly 3EM, Shelly Pro 3EM, or any grid power sensor)
+  # Positive value (+W) = Importing from grid, Negative value (-W) = Exporting to grid
+  power_sensor_entity_id: sensor.shellypro3em_total_active_power
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  comment: ${device_description}
+  project:
+    name: "syssi.esphome-soyosource-gtn-virtual-meter"
+    version: 2.7.0
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+external_components:
+  - source: ${external_components_source}
+    refresh: 0s
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  min_auth_mode: WPA2
+
+ota:
+  platform: esphome
+
+logger:
+  level: INFO
+
+api:
+
+uart:
+  - id: uart_0
+    baud_rate: 4800
+    tx_pin: ${tx_pin}
+    rx_pin: ${rx_pin}
+
+soyosource_modbus:
+  - id: modbus0
+    uart_id: uart_0
+    # flow_control_pin: GPIO12
+
+    # Optional settings
+    #
+    # The name is used as prefix for some log messages and should
+    # help to distinguish between different instances/devices
+    name: inverter0
+
+soyosource_virtual_meter:
+  - id: virtualmeter0
+    soyosource_modbus_id: modbus0
+
+    # The state of this sensor (instantaneous power in watt) is used as source
+    power_id: powermeter0
+
+    # Optional settings
+    #
+    # Safety: If no power reading is received from Home Assistant within 20s,
+    # immediately drop inverter output to 0W to avoid unmonitored grid export.
+    power_sensor_inactivity_timeout: 20s
+
+    # Power demand calculation modes:
+    #
+    # NEGATIVE_MEASUREMENTS_REQUIRED:
+    #   demand = (consumption - buffer) + last_demand
+    #   On a sudden load drop the demand is reduced by the measured export. Depending on the
+    #   latency of the power meter this can cause a few seconds of grid export.
+    #
+    # RESTART_ON_CROSSING_ZERO:
+    #   Same as above, but the demand drops to 0W as soon as export is measured (consumption <= 0)
+    #   and ramps up again from 0W afterwards. Minimizes grid export at the cost of short grid
+    #   import after each crossing. Requires a positive buffer.
+    power_demand_calculation: RESTART_ON_CROSSING_ZERO
+
+    min_power_demand: 0
+    max_power_demand: 900
+    zero_output_on_min_power_demand: true
+    # Split/distribute the power demand if you have multiple inverters attached to the same RS485 bus
+    power_demand_divider: 1
+
+    # Positive buffer (20W) targets 20W continuous grid import to prevent accidental export
+    buffer: 20
+
+    # The update interval is important. If the demand is sent too frequently or rarely
+    # the inverter stops. Newer inverter models (2025+) require a faster interval than
+    # the former default of 3s. 1s also provides a faster reaction to load changes.
+    update_interval: 1s
+
+number:
+  - platform: soyosource_virtual_meter
+    soyosource_virtual_meter_id: virtualmeter0
+    buffer:
+      name: "Buffer"
+      initial_value: 20
+      min_value: 5
+      max_value: 100
+      step: 5
+      restore_value: true
+    manual_power_demand:
+      name: "Manual Power Demand"
+      min_value: 0
+      max_value: 900
+      step: 10
+    max_power_demand:
+      name: "Max Power Demand"
+      initial_value: 900
+      min_value: 100
+      max_value: 900
+      step: 25
+      restore_value: true
+    power_demand_divider:
+      name: "Power Demand Divider"
+      initial_value: 1
+      restore_value: true
+
+sensor:
+  - platform: soyosource_virtual_meter
+    soyosource_virtual_meter_id: virtualmeter0
+    power_demand:
+      name: "Power Demand"
+
+  # Import grid power reading from Home Assistant
+  - platform: homeassistant
+    id: powermeter0
+    internal: true
+    name: "Instantaneous Power Consumption"
+    entity_id: ${power_sensor_entity_id}
+    filters:
+      # Throttle slightly to keep communication smooth without overloading
+      - throttle: 1s
+
+switch:
+  - platform: soyosource_virtual_meter
+    soyosource_virtual_meter_id: virtualmeter0
+    manual_mode:
+      name: "Manual Mode"
+      restore_mode: RESTORE_DEFAULT_OFF
+    emergency_power_off:
+      name: "Emergency Power Off"
+      restore_mode: RESTORE_DEFAULT_OFF
+
+text_sensor:
+  - platform: soyosource_virtual_meter
+    soyosource_virtual_meter_id: virtualmeter0
+    operation_mode:
+      name: "Limiter Operation Mode"
