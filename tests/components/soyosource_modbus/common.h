@@ -27,7 +27,6 @@ class TestableSoyosourceModbus : public SoyosourceModbus {
  public:
   void loop() override {}
   using SoyosourceModbus::parse_soyosource_modbus_byte_;
-  using SoyosourceModbus::rx_buffer_;
 
   bool feed(const std::vector<uint8_t> &frame) {
     bool result = false;

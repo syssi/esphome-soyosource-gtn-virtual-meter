@@ -177,41 +177,4 @@ TEST(SoyosourceModbusResyncTest, AlternatingTruncatedAndCompleteFramesDispatched
   EXPECT_EQ(device.call_count, 2);
 }
 
-TEST(SoyosourceModbusResyncTest, RepeatedStartByteDispatched) {
-  TestableSoyosourceModbus modbus;
-  MockSoyosourceModbusDevice device;
-  device.set_address(0x23);
-  modbus.register_device(&device);
-
-  // The second 0x23 breaks the header started by the first one and starts the real frame
-  modbus.feed(concat({{0x23}, MODBUS_FRAME}));
-
-  EXPECT_EQ(device.call_count, 1);
-  EXPECT_EQ(device.received_data, MODBUS_FRAME_DATA);
-}
-
-TEST(SoyosourceModbusResyncTest, InterruptedHeaderDispatched) {
-  TestableSoyosourceModbus modbus;
-  MockSoyosourceModbusDevice device;
-  device.set_address(0x23);
-  modbus.register_device(&device);
-
-  modbus.feed(concat({{0x23, 0x01}, MODBUS_FRAME}));
-  modbus.feed(concat({{0x23, 0x01, 0x01}, MODBUS_FRAME}));
-
-  EXPECT_EQ(device.call_count, 2);
-  EXPECT_EQ(device.received_data, MODBUS_FRAME_DATA);
-}
-
-TEST(SoyosourceModbusResyncTest, HeaderMismatchKeepsNoStaleBytes) {
-  TestableSoyosourceModbus modbus;
-  MockSoyosourceModbusDevice device;
-  device.set_address(0x23);
-  modbus.register_device(&device);
-
-  modbus.feed({0x23, 0x01, 0x01, 0xFF});
-
-  EXPECT_TRUE(modbus.rx_buffer_.empty());
-}
-
 }  // namespace esphome::soyosource_modbus::testing

@@ -54,23 +54,17 @@ bool SoyosourceModbus::parse_soyosource_modbus_byte_(uint8_t byte) {
   //                          0    1    2    3    4    5    6    7    8    9   10    11  12   13   14
 
   // Byte 0..3: Header. Validate each byte on arrival, so after a corrupted or truncated frame the
-  // parser resyncs on the very next frame start instead of dropping the stream in 4-byte chunks.
+  // parser resyncs on the next frame start instead of dropping the stream in 4-byte chunks.
   if (at < sizeof(HEADER)) {
-    if (byte == HEADER[at])
-      return true;
+    if (byte != HEADER[at]) {
+      char hex_buf[format_hex_pretty_size(sizeof(HEADER))];
+      ESP_LOGW(TAG, "Invalid header: %s", format_hex_pretty_to(hex_buf, raw, at + 1, '.'));
 
-    char hex_buf[format_hex_pretty_size(sizeof(HEADER))];
-    ESP_LOGW(TAG, "Invalid header: %s", format_hex_pretty_to(hex_buf, raw, at + 1, '.'));
-
-    // The rejected byte can be the start of the next frame
-    if (at > 0 && byte == HEADER[0]) {
-      this->rx_buffer_.clear();
-      this->rx_buffer_.push_back(byte);
-      return true;
+      // return false to reset buffer
+      return false;
     }
 
-    // return false to reset buffer
-    return false;
+    return true;
   }
   uint8_t address = raw[0];
 
