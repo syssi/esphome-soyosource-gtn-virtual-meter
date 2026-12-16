@@ -39,7 +39,6 @@ ota:
 logger:
   level: INFO
 
-# Home Assistant Native API (fast sub-second push communication)
 api:
 
 uart:
