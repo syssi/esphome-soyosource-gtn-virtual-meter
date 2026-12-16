@@ -132,14 +132,6 @@ sensor:
       # Throttle slightly to keep communication smooth without overloading
       - throttle: 1s
 
-  - platform: wifi_signal
-    name: "WiFi Signal"
-    update_interval: 30s
-
-  - platform: uptime
-    name: "Uptime"
-    update_interval: 30s
-
 switch:
   - platform: soyosource_virtual_meter
     soyosource_virtual_meter_id: virtualmeter0
