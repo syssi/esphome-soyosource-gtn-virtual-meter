@@ -121,7 +121,7 @@ float SoyosourceModbus::get_setup_priority() const {
   return setup_priority::BUS - 1.0f;
 }
 
-void SoyosourceModbus::send(uint8_t address, uint16_t measurement) {
+void SoyosourceModbus::send(uint8_t address, uint16_t power_demand) {
   // 239V AC 1 Unit
   // 24 56 00 21 00 00 80 08 -> 0 Watt
   // 24 56 00 21 00 28 80 E0 -> 40 Watt 28h -> 40d 1*40 = 40
@@ -147,8 +147,8 @@ void SoyosourceModbus::send(uint8_t address, uint16_t measurement) {
   frame[1] = 0x56;
   frame[2] = 0x00;
   frame[3] = 0x21;
-  frame[4] = measurement >> 8;
-  frame[5] = measurement >> 0;
+  frame[4] = power_demand >> 8;
+  frame[5] = power_demand >> 0;
   frame[6] = 0x80;
   frame[7] = 264 - frame[4] - frame[5];
 

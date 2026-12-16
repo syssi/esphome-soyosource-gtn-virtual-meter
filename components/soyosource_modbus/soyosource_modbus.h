@@ -21,7 +21,7 @@ class SoyosourceModbus : public uart::UARTDevice, public Component {
 
   float get_setup_priority() const override;
 
-  void send(uint8_t address, uint16_t measurement);
+  void send(uint8_t address, uint16_t power_demand);
   void query_status();
 
   void set_flow_control_pin(GPIOPin *flow_control_pin) { this->flow_control_pin_ = flow_control_pin; }
@@ -56,7 +56,7 @@ class SoyosourceModbusDevice {
   virtual void on_soyosource_modbus_data(const std::vector<uint8_t> &data) = 0;
 
   void query_status() { this->parent_->query_status(); }
-  void send(uint16_t measurement) { this->parent_->send(this->address_, measurement); }
+  void send(uint16_t power_demand) { this->parent_->send(this->address_, power_demand); }
   const char *get_modbus_name() { return this->parent_->get_name(); };
 
  protected:
