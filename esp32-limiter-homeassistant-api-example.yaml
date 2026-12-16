@@ -41,9 +41,6 @@ logger:
 
 # Home Assistant Native API (fast sub-second push communication)
 api:
-  # Optional: Native API encryption key (uncomment if encryption is enabled in Home Assistant)
-  # encryption:
-  #   key: !secret api_encryption_key
 
 uart:
   - id: uart_0
