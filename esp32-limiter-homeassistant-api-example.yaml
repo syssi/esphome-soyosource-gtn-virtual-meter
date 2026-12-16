@@ -23,10 +23,6 @@ esp32:
   board: esp32dev
   framework:
     type: esp-idf
-    advanced:
-      # Allocates SRAM1 memory as IRAM so Bluetooth Proxy and ESP-IDF can run together without IRAM overflow
-      minimum_chip_revision: "3.1"
-      sram1_as_iram: true
 
 external_components:
   - source: ${external_components_source}
@@ -45,13 +41,6 @@ api:
 
 ota:
   platform: esphome
-
-# Bluetooth Proxy for Remote Shed Telemetry (Batteries, Victron SmartShunt, BTHome sensors)
-esp32_ble_tracker:
-  # The default scan parameters are recommended.
-
-bluetooth_proxy:
-  active: true
 
 # USB Serial Logging (stays active at 115200 baud via USB-C because UART2 is used for RS485)
 logger:
