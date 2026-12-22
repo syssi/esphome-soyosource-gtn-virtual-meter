@@ -569,4 +569,54 @@ TEST(SoyosourceDisplayLoopTest, PartialFrameDroppedAfterPauseOnWire) {
   EXPECT_EQ(dut.send_command_calls, 1);
 }
 
+// ── Soyo energy ───────────────────────────────────────────────────────────────
+
+TEST(SoyoEnergyTest, TotalEnergy) {
+  TestableSoyosourceDisplay dut;
+  sensor::Sensor total_energy;
+  dut.set_total_energy_sensor(&total_energy);
+
+  dut.receive(SOYO_ENERGY, 1000);
+
+  EXPECT_FLOAT_EQ(total_energy.state, 70.25f);
+  EXPECT_EQ(dut.send_command_calls, 0);
+}
+
+TEST(SoyoEnergyTest, InvalidChecksumIgnored) {
+  TestableSoyosourceDisplay dut;
+  sensor::Sensor total_energy;
+  dut.set_total_energy_sensor(&total_energy);
+
+  auto frame = SOYO_ENERGY;
+  frame[3] = 0x47;
+  dut.receive(frame, 1000);
+
+  EXPECT_FALSE(total_energy.has_state());
+}
+
+TEST(SoyoEnergyTest, StatusFrameParsedAfterEnergyFrame) {
+  TestableSoyosourceDisplay dut;
+  sensor::Sensor total_energy;
+  dut.set_total_energy_sensor(&total_energy);
+
+  auto bytes = SOYO_ENERGY;
+  bytes.insert(bytes.end(), SOYO_STATUS_WIFI_VERSION.begin(), SOYO_STATUS_WIFI_VERSION.end());
+  dut.receive(bytes, 1000);
+
+  EXPECT_FLOAT_EQ(total_energy.state, 70.25f);
+  // A status frame of the WiFi version is answered with a settings request
+  EXPECT_EQ(dut.send_command_calls, 1);
+}
+
+TEST(SoyoEnergyTest, StatusFrameParsedAfterStrayHeader) {
+  TestableSoyosourceDisplay dut;
+
+  std::vector<uint8_t> bytes = {0x37};
+  bytes.insert(bytes.end(), SOYO_STATUS_WIFI_VERSION.begin(), SOYO_STATUS_WIFI_VERSION.end());
+  dut.receive(bytes, 1000);
+
+  // A status frame of the WiFi version is answered with a settings request
+  EXPECT_EQ(dut.send_command_calls, 1);
+}
+
 }  // namespace esphome::soyosource_display::testing

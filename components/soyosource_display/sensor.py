@@ -116,7 +116,7 @@ SENSOR_DEFS = {
     CONF_TOTAL_ENERGY: {
         "unit_of_measurement": UNIT_KILOWATT_HOURS,
         "icon": ICON_COUNTER,
-        "accuracy_decimals": 1,
+        "accuracy_decimals": 2,
         "device_class": DEVICE_CLASS_ENERGY,
         "state_class": STATE_CLASS_TOTAL_INCREASING,
     },

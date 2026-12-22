@@ -25,6 +25,7 @@ static void log_hex_chunked(const char *tag, const uint8_t *data, size_t size) {
 static const uint8_t SOF_REQUEST = 0x55;
 static const uint8_t SOF_SOYO_RESPONSE = 0xA6;
 static const uint8_t SOF_MS51_RESPONSE = 0x5A;
+static const uint8_t SOF_SOYO_ENERGY = 0x37;
 
 static const uint8_t SOF_SOYO_RESPONSE_LEN = 15;
 static const uint8_t SOF_MS51_RESPONSE_LEN = 17;
@@ -99,8 +100,13 @@ bool SoyosourceDisplay::parse_soyosource_display_byte_(uint8_t byte) {
   // Settings request      >>> 0x55 0x03 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0xFC
   // Settings response     <<< 0xA6 0x00 0x00 0xD3 0x02 0xD4 0x30 0x30 0x2D 0x00 0xFB 0x64 0x4B 0x06 0x19
   //
+  // Energy frame, sent unprompted every 36 seconds by inverters with display and WiFi port. It has the same length and
+  // checksum position as the responses above. The 4 trailing bytes (always 0x00) are skipped as invalid headers.
+  //
+  //                       <<< 0x37 0x01 0x00 0x46 0x02 0x05 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0xB1
+  //
   if (at == 0) {
-    if (raw[0] != SOF_SOYO_RESPONSE && raw[0] != SOF_MS51_RESPONSE) {
+    if (raw[0] != SOF_SOYO_RESPONSE && raw[0] != SOF_MS51_RESPONSE && raw[0] != SOF_SOYO_ENERGY) {
       ESP_LOGVV(TAG, "Invalid header: 0x%02X", raw[0]);
 
       // return false to reset buffer
@@ -108,6 +114,12 @@ bool SoyosourceDisplay::parse_soyosource_display_byte_(uint8_t byte) {
     }
 
     return true;
+  }
+
+  // 0x37 isn't a header if it's part of another frame. The current byte could be the header of the next one.
+  if (raw[0] == SOF_SOYO_ENERGY && at == 1 && byte != 0x01) {
+    this->rx_buffer_.clear();
+    return this->parse_soyosource_display_byte_(byte);
   }
 
   // Supported MS51 responses
@@ -166,6 +178,11 @@ void SoyosourceDisplay::on_soyosource_display_data_(const uint8_t &function, con
   }
 
   uint8_t response_source = data[0];
+  if (response_source == SOF_SOYO_ENERGY) {
+    this->on_soyosource_energy_data_(data);
+    return;
+  }
+
   if (response_source == SOF_MS51_RESPONSE) {
     uint8_t frame_type = data[1];
 
@@ -350,6 +367,29 @@ void SoyosourceDisplay::on_soyosource_status_data_(const std::vector<uint8_t> &d
   float temperature = (soyosource_get_16bit(12) - 300) * 0.1f;
   this->publish_state_(this->temperature_sensor_, temperature);
   this->publish_state_(this->fan_running_binary_sensor_, (bool) (temperature >= 45.0));
+}
+
+void SoyosourceDisplay::on_soyosource_energy_data_(const std::vector<uint8_t> &data) {
+  auto soyosource_get_16bit = [&](size_t i) -> uint16_t {
+    return (uint16_t(data[i + 0]) << 8) | (uint16_t(data[i + 1]) << 0);
+  };
+
+  ESP_LOGI(TAG, "Energy frame (Soyo, %zu bytes) received", data.size());
+  log_hex_chunked(TAG, data.data(), data.size());
+
+  // Byte Len  Payload                Content              Coeff.      Unit        Example value
+  // 0     1   0x37                   Header
+  // 1     1   0x01
+  // 2     2   0x00 0x46              Total energy         1.0         kWh         70 kWh
+  // 4     1   0x02                   Total energy         0.1         kWh         0.2 kWh
+  // 5     1   0x05                   Total energy         0.01        kWh         0.05 kWh
+  this->publish_state_(this->total_energy_sensor_, soyosource_get_16bit(2) + (data[4] * 10 + data[5]) * 0.01f);
+
+  // 6     2   0x00 0x00              Energy today. The scale depends on the model and some models always send zero
+  ESP_LOGV(TAG, "  Energy today (raw): 0x%02X 0x%02X", data[6], data[7]);
+
+  // 8     6   0x00...                Unused
+  // 14    1   0xB1                   Checksum
 }
 
 void SoyosourceDisplay::on_ms51_settings_data_(const std::vector<uint8_t> &data) {
@@ -602,6 +642,7 @@ void SoyosourceDisplay::dump_config() {
   LOG_SENSOR("", "AC Voltage", this->ac_voltage_sensor_);
   LOG_SENSOR("", "AC Frequency", this->ac_frequency_sensor_);
   LOG_SENSOR("", "Temperature", this->temperature_sensor_);
+  LOG_SENSOR("", "Total Energy", this->total_energy_sensor_);
   LOG_BINARY_SENSOR("", "Fan Running", this->fan_running_binary_sensor_);
   LOG_BINARY_SENSOR("", "Limiter Connected", this->limiter_connected_binary_sensor_);
 }
