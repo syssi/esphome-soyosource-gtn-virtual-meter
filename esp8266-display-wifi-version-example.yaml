@@ -112,6 +112,9 @@ sensor:
       name: "temperature"
     output_power:
       name: "output power"
+    # Supported by inverters with display and WiFi port only
+    # total_energy:
+    #   name: "total energy"
 
 text_sensor:
   - platform: soyosource_display
