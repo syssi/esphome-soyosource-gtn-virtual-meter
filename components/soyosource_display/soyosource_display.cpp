@@ -568,12 +568,19 @@ void SoyosourceDisplay::on_soyosource_settings_data_(const std::vector<uint8_t> 
   this->publish_state_(this->shutdown_voltage_number_, shutdown_voltage);
 
   // 9     2   0x00 0xFA              Grid voltage                     V           250
-  ESP_LOGV(TAG, "  Grid voltage: %.0f V", (float) soyosource_get_16bit(9));
-
-  // 11     1   0x64                   Grid frequency        0.5       Hz          100
-  uint8_t grid_frequency = data[11];
-  ESP_LOGV(TAG, "  Grid frequency: %.1f Hz", (float) grid_frequency * 0.5f);
-  this->current_settings_.GridFrequency = grid_frequency;
+  // 11    1   0x64                   Grid frequency        0.5       Hz          100
+  //
+  // Inverters with display and WiFi port send something else here (f.e. 0x19 0x09 0x24). The value must not be written
+  // back as grid frequency. The OEM dongle writes 0x00 to these models.
+  uint16_t grid_voltage = soyosource_get_16bit(9);
+  if (grid_voltage < 512) {
+    ESP_LOGV(TAG, "  Grid voltage: %.0f V", (float) grid_voltage);
+    ESP_LOGV(TAG, "  Grid frequency: %.1f Hz", (float) data[11] * 0.5f);
+    this->current_settings_.GridFrequency = data[11];
+  } else {
+    ESP_LOGV(TAG, "  Unknown (byte 9-11): 0x%02X 0x%02X 0x%02X", data[9], data[10], data[11]);
+    this->current_settings_.GridFrequency = 0x00;
+  }
 
   // 12    1   0x5A                   Battery output power   10        W           90
   uint8_t output_power_limit = data[12];
