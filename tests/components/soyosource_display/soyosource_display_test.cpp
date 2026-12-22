@@ -208,6 +208,30 @@ TEST(SoyoSettingsWifiVersionTest, OperationModeStoredInCurrentSettings) {
   EXPECT_EQ(d.get_current_settings().StartDelay, 6);
 }
 
+TEST(SoyoSettingsWifiVersionTest, GridFrequencyStoredInCurrentSettings) {
+  TestableSoyosourceDisplay d;
+
+  d.on_soyo_settings(SOYO_SETTINGS_WIFI_VERSION);
+
+  EXPECT_EQ(d.get_current_settings().GridFrequency, 0x64);  // 50 Hz
+}
+
+// ── Soyo settings (Display + WiFi version) ───────────────────────────────────
+
+TEST(SoyoSettingsDisplayAndWifiVersionTest, UnknownBytesNotStoredAsGridFrequency) {
+  TestableSoyosourceDisplay d;
+  d.set_protocol(SOYOSOURCE_DISPLAY_AND_WIFI_VERSION);
+
+  d.on_soyo_settings(SOYO_SETTINGS_DISPLAY_AND_WIFI_VERSION);
+
+  EXPECT_EQ(d.get_current_settings().GridFrequency, 0x00);
+  EXPECT_EQ(d.get_current_settings().OperationMode, 0x12);  // Battery Limit
+  EXPECT_EQ(d.get_current_settings().StartVoltage, 24);
+  EXPECT_EQ(d.get_current_settings().ShutdownVoltage, 23);
+  EXPECT_EQ(d.get_current_settings().OutputPowerLimit, 65);  // stored × 10 = 650 W
+  EXPECT_EQ(d.get_current_settings().StartDelay, 6);
+}
+
 // ── Soyo settings (Display version) ──────────────────────────────────────────
 
 TEST(SoyoSettingsDisplayVersionTest, Voltages) {
@@ -526,6 +550,15 @@ TEST(Ms51V2SettingsTest, OperationModeStoredInCurrentSettings) {
   EXPECT_EQ(d.get_current_settings().ShutdownVoltage, 25);
   EXPECT_EQ(d.get_current_settings().OutputPowerLimit, 5);  // stored ×10 = 50 W
   EXPECT_EQ(d.get_current_settings().StartDelay, 10);
+}
+
+TEST(Ms51V2SettingsTest, GridFrequencyIsZero) {
+  TestableSoyosourceDisplay d;
+
+  d.on_ms51_v2_settings(MS51_V2_SETTINGS);
+
+  // The OEM dongle writes 0x00 as well
+  EXPECT_EQ(d.get_current_settings().GridFrequency, 0x00);
 }
 
 TEST(Ms51V2SettingsTest, NullSensorsDoNotCrash) {

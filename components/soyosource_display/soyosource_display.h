@@ -128,7 +128,7 @@ class SoyosourceDisplay : public uart::UARTDevice, public PollingComponent {
   std::vector<SoyosourceSelectListener> select_listeners_;
   std::vector<uint8_t> rx_buffer_;
   uint32_t last_byte_{0};
-  SoyosourceSettingsFrameT current_settings_;
+  SoyosourceSettingsFrameT current_settings_{};
 
   void on_soyosource_display_data_(const uint8_t &function, const std::vector<uint8_t> &data);
   void on_soyosource_status_data_(const std::vector<uint8_t> &data);

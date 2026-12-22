@@ -2,6 +2,10 @@
 
 ## Traffic capture
 
+The inverter doesn't respond to `55:03`. The 4 bytes `19:34:15:20` are the end of the 19 byte long `A6` status frame. The
+log splits the frame because the settings request was sent after the first 15 bytes. See
+[protocol analysis](../yh1500lim24-protocol-analysis.md) for the frame layouts.
+
 ```
 >>> 55:01:00:00:00:00:00:00:00:00:00:FE
 <<< A6:00:00:91:40:01:07:00:2B:00:E9:64:01:C6:E7
